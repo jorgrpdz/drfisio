@@ -8,7 +8,11 @@
 const fs = require("fs"), crypto = require("crypto");
 const TZ = "America/Guayaquil";
 const BASE = "Fuente: calendario DrFisio. Una cita = un evento del calendario; el mismo paciente a la misma hora cuenta una vez. Nuevo = primera vez que el paciente aparece en el calendario (empieza el 20 oct 2025). Una sola cita = una única cita en ese período. Semanas de lunes a domingo, cortadas al cambiar de mes. Citas sin nombre («Paciente», «Domicilio») cuentan cada una como paciente distinto.";
-const [cmd, htmlPath, outPath, ...evFiles] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+let contactosCsv = null;
+const ci = argv.indexOf("--contactos");
+if (ci >= 0) { contactosCsv = argv[ci + 1]; argv.splice(ci, 2); }
+const [cmd, htmlPath, outPath, ...evFiles] = argv;
 const PW = process.env.PANEL_PW;
 if (!PW) { console.error("Falta PANEL_PW"); process.exit(1); }
 const html = fs.readFileSync(htmlPath, "utf8");
@@ -53,9 +57,79 @@ for (let mes = meta.corte.slice(0, 7); mes <= curMes; mes = nextMonth(mes)) {
 delete meta.gset;
 const curStart = curMes + "-01";
 if (meta.corte < curStart) {
-  r.past.forEach((x) => { if (x.d < curStart && x.k.indexOf("__") !== 0 && (!meta.primeras[x.k] || x.d < meta.primeras[x.k])) meta.primeras[x.k] = x.d; });
+  meta.ultimas = meta.ultimas || {}; meta.visitas = meta.visitas || {};
+  r.past.forEach((x) => {
+    if (x.d >= curStart || x.k.indexOf("__") === 0) return;
+    if (!meta.primeras[x.k] || x.d < meta.primeras[x.k]) meta.primeras[x.k] = x.d;
+    if (!meta.ultimas[x.k] || x.d > meta.ultimas[x.k]) meta.ultimas[x.k] = x.d;
+    meta.visitas[x.k] = (meta.visitas[x.k] || 0) + 1;
+  });
   meta.corte = curStart;
 }
+/* ---- Pacientes por recuperar ---- */
+const ult = Object.assign({}, meta.ultimas || {}), vis = Object.assign({}, meta.visitas || {});
+r.past.forEach((x) => { if (x.k.indexOf("__") === 0 || x.d < meta.corte) return; if (!ult[x.k] || x.d > ult[x.k]) ult[x.k] = x.d; vis[x.k] = (vis[x.k] || 0) + 1; });
+const futuros = {}; r.fut.forEach((x) => { futuros[x.k] = 1; });
+function parseCsv(s) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && s[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+if (contactosCsv) {
+  const rows = parseCsv(fs.readFileSync(contactosCsv, "utf8"));
+  const h = rows[0].map((x) => Calc.norm(x));
+  const iN = h.findIndex((x) => x.indexOf("nombre") >= 0), iT = h.findIndex((x) => x.indexOf("celular") >= 0 || x.indexOf("telefono") >= 0 || x.indexOf("whatsapp") >= 0);
+  if (iN >= 0 && iT >= 0) data.contactos = rows.slice(1).filter((x) => (x[iN] || "").trim()).map((x) => [x[iN].trim(), (x[iT] || "").trim()]);
+}
+function lev(a, b) {
+  const m = a.length, n = b.length, d = []; for (let i = 0; i <= m; i++) { d[i] = [i]; } for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+const tokOk = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a[0] === b[0] && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.8);
+const contactos = (data.contactos || []).map((c) => ({ nombre: c[0], tel: c[1], toks: Calc.norm(c[0]).split(" ").filter(Boolean) }));
+function buscar(k) {
+  const kt = k.split(" ").filter((w) => w.length > 1);
+  if (!kt.length || kt.length === 1 && kt[0].length < 4) return null;
+  const hits = contactos.filter((c) => kt.every((w) => c.toks.some((t) => tokOk(w, t))));
+  return hits.length === 1 ? hits[0] : null;
+}
+function wa(tel) {
+  const d = String(tel || "").replace(/\D/g, "");
+  if (d.length === 10 && d.slice(0, 2) === "09") return "593" + d.slice(1);
+  if (d.length === 9 && d[0] === "9") return "593" + d;
+  if (d.length === 12 && d.slice(0, 4) === "5939") return d;
+  return null;
+}
+const capW = (s) => s.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const hoyMs = Date.parse(today + "T00:00:00Z");
+const lista = [];
+Object.keys(ult).forEach((k) => {
+  if (futuros[k] || /^(esposa|esposo|hijo|hija|mama|papa|suegra|primo|hermano|socio|abuelo) /.test(k)) return;
+  const dias = Math.round((hoyMs - Date.parse(ult[k] + "T00:00:00Z")) / 864e5);
+  if (dias < 30 || dias > 180) return;
+  lista.push({ k, nombre: capW(k), ultima: ult[k], dias, citas: vis[k] || 0, c: buscar(k) });
+});
+/* Un contacto se asigna a un solo paciente: gana el que coincide en el primer nombre (empates se mantienen). */
+const score = (x) => x.c ? (x.c.toks[0] === x.k.split(" ")[0] ? 10 : 0) + x.k.split(" ").length : -1;
+const best = new Map();
+lista.forEach((x) => { if (x.c) best.set(x.c, Math.max(best.get(x.c) || 0, score(x))); });
+lista.forEach((x) => {
+  if (x.c && score(x) < best.get(x.c)) x.c = null;
+  x.completo = x.c ? x.c.nombre.replace(/\s+/g, " ") : ""; x.tel = x.c ? x.c.tel : ""; x.wa = x.c ? wa(x.c.tel) : null;
+  delete x.c; delete x.k;
+});
+lista.sort((a, b) => a.dias - b.dias);
+data.recuperar = { corte: today, lista };
+changed.push("Por recuperar: " + lista.length + " pacientes (" + lista.filter((x) => x.wa).length + " con WhatsApp)");
+
 data.reportes = Object.keys(byMes).sort().map((k) => byMes[k]);
 data.meta = meta;
 const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key(salt), iv);
