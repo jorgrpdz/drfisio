@@ -1,0 +1,17 @@
+{
+  "id": "/drfisio/",
+  "name": "Panel DrFisio",
+  "short_name": "DrFisio",
+  "description": "Reportes de afluencia y finanzas de DrFisioterapia",
+  "start_url": "/drfisio/",
+  "scope": "/drfisio/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0088e0",
+  "lang": "es",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
