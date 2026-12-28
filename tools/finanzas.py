@@ -24,6 +24,7 @@ def num(v):
     except: return 0.0
 def cat(c):
     n=norm(c)
+    if 'media' in n and 'compres' in n: return 'Otros'  # venta de medias de compresión
     if 'domicilio' in n: return 'A domicilio'
     if 'paquete' in n: return 'Paquetes'
     n=re.sub(r'^pago ','',n)
@@ -130,7 +131,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 DESDE=(2026,12)
 NOTA=('Fuente: hoja de caja (REGISTRO MENSUAL DE CAJA DR FISIOTERAPIA). Solo ingresos; egresos fuera. '
- 'Paquetes = cobros de paquete o de 5 sesiones o más (incluye mitades de paquete). Tarjeta de crédito y débito se agrupan. '
+ 'Paquetes = cobros de paquete o de 5 sesiones o más (incluye mitades de paquete). Otros incluye la venta de medias de compresión, sumada al ingreso del mes. Tarjeta de crédito y débito se agrupan. '
  'Semanas de lunes a domingo, cortadas al cambio de mes.')
 def main():
     src,dst,xlsx=sys.argv[1:4]; pw=os.environ['PANEL_PW'].encode()
