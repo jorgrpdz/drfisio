@@ -24,16 +24,16 @@ def num(v):
     except: return 0.0
 def cat(c):
     n=norm(c)
-    if 'media' in n and 'compres' in n: return 'Otros'  # venta de medias de compresión
+    if ('media' in n and 'compres' in n) or 'banda' in n: return 'Otros'  # productos: medias de compresión y bandas elásticas
     if 'domicilio' in n: return 'A domicilio'
     if 'paquete' in n: return 'Paquetes'
     n=re.sub(r'^pago ','',n)
     if n.startswith('semana'): return 'Sesiones sueltas'
+    if 'consulta in' in n: return 'Consulta inicial'
     m=re.match(r'(\d+) sesion',n)
     if m: return 'Paquetes' if int(m.group(1))>=5 else 'Sesiones sueltas'
     if n.startswith('consulta inicial'): return 'Consulta inicial'
-    if n.startswith('sesion fisioterapia'): return 'Sesiones sueltas'
-    return 'Otros'
+    return 'Sesiones sueltas'  # todo lo demás cuenta como sesión suelta
 def meth(m):
     n=norm(m)
     if n.startswith('tarjeta'): return 'Tarjeta'
@@ -129,9 +129,9 @@ from datetime import timezone
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
-DESDE=(2026,12)
+DESDE=(2026,9)
 NOTA=('Fuente: hoja de caja (REGISTRO MENSUAL DE CAJA DR FISIOTERAPIA). Solo ingresos; egresos fuera. '
- 'Paquetes = cobros de paquete o de 5 sesiones o más (incluye mitades de paquete). Otros incluye la venta de medias de compresión, sumada al ingreso del mes. Tarjeta de crédito y débito se agrupan. '
+ 'Paquetes = cobros de paquete o de 5 sesiones o más (incluye mitades de paquete). Otros = venta de productos (medias de compresión y bandas elásticas); cualquier otro servicio cuenta como sesión suelta. Tarjeta de crédito y débito se agrupan. '
  'Semanas de lunes a domingo, cortadas al cambio de mes.')
 def main():
     src,dst,xlsx=sys.argv[1:4]; pw=os.environ['PANEL_PW'].encode()
