@@ -95,10 +95,17 @@ function lev(a, b) {
 }
 const tokOk = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a[0] === b[0] && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.7);
 const contactos = (data.contactos || []).map((c) => ({ nombre: c[0], tel: c[1], toks: Calc.norm(c[0]).split(" ").filter(Boolean) }));
+// Pacientes registrados en la Matriz con otro nombre (apellido de casada, nombre completo distinto)
+const ALIAS_CONTACTO = { "jennifer paez": "jennifer rossana flores zambrano", "jennifer de paez": "jennifer rossana flores zambrano", "mariuxi gallardo": "maria auxiliadora gallardo menendez" };
+const sinH = (w) => w.replace(/h/g, "");
 function buscar(k) {
+  if (ALIAS_CONTACTO[k]) k = ALIAS_CONTACTO[k];
   const kt = k.split(" ").filter((w) => w.length > 1);
   if (!kt.length || kt.length === 1 && kt[0].length < 4) return null;
-  const hits = contactos.filter((c) => kt.every((w) => c.toks.some((t) => tokOk(w, t))));
+  const ok = (w, t) => tokOk(w, t) || (w.length >= 4 && sinH(w) === sinH(t));
+  let hits = contactos.filter((c) => kt.every((w) => c.toks.some((t) => ok(w, t))));
+  if (!hits.length && kt.length >= 3) // nombre del medio que falta en la Matriz (p. ej. "Julio Cesar Zurita" vs "Julio Zurita")
+    hits = contactos.filter((c) => ok(kt[0], c.toks[0]) && ok(kt[kt.length - 1], c.toks[c.toks.length - 1]) && c.toks.length >= 2);
   return hits.length === 1 ? hits[0] : null;
 }
 function wa(tel) {
