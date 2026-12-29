@@ -93,7 +93,7 @@ function lev(a, b) {
   for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[m][n];
 }
-const tokOk = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a[0] === b[0] && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.8);
+const tokOk = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a[0] === b[0] && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.7);
 const contactos = (data.contactos || []).map((c) => ({ nombre: c[0], tel: c[1], toks: Calc.norm(c[0]).split(" ").filter(Boolean) }));
 function buscar(k) {
   const kt = k.split(" ").filter((w) => w.length > 1);
@@ -102,7 +102,9 @@ function buscar(k) {
   return hits.length === 1 ? hits[0] : null;
 }
 function wa(tel) {
-  const d = String(tel || "").replace(/\D/g, "");
+  const s = String(tel || "").trim();
+  const d = s.replace(/\D/g, "");
+  if (s.startsWith("+") && d.length >= 8 && d.length <= 15) return d; // número internacional (+1, +57, …)
   if (d.length === 10 && d.slice(0, 2) === "09") return "593" + d.slice(1);
   if (d.length === 9 && d[0] === "9") return "593" + d;
   if (d.length === 12 && d.slice(0, 4) === "5939") return d;
